@@ -53,36 +53,36 @@ module ResultsValidators
           end
         end
 
-        check_round_order(competition)
+        @warnings.concat(round_order_warnings(competition))
       end
     end
 
     # Regulation 9l: a round must be completed before the next round of the same event starts.
     # Times are stored in UTC, so they compare correctly across venues in different timezones.
-    private def check_round_order(competition)
-      competition.competition_events.each do |competition_event|
-        # Regulation 9l2: the rounds of a Dual Round may overlap each other, so they are chunked together.
+    private def round_order_warnings(competition)
+      competition.competition_events.flat_map do |competition_event|
+        # Regulation 9l2: the rounds of a Dual Round may overlap each other, so they are grouped together.
         #   Every one of them must still be completed before the round after the Dual Round starts.
-        linked_rounds_in_order = competition_event.rounds.chunk_while do |round, next_round|
+        round_groups = competition_event.rounds.chunk_while do |round, next_round|
           round.linked_round_id? && round.linked_round_id == next_round.linked_round_id
         end
 
-        linked_rounds_in_order.each_cons(2) do |previous_rounds, rounds|
-          previous_rounds.product(rounds).each do |previous_round, round|
-            check_rounds_overlap(competition, previous_round, round)
+        round_groups.each_cons(2).flat_map do |previous_rounds, rounds|
+          previous_rounds.product(rounds).filter_map do |previous_round, round|
+            rounds_overlap_warning(competition, previous_round, round)
           end
         end
       end
     end
 
-    private def check_rounds_overlap(competition, previous_round, round)
+    private def rounds_overlap_warning(competition, previous_round, round)
       return if previous_round.schedule_activities.empty? || round.schedule_activities.empty?
 
       previous_round_end = previous_round.schedule_activities.map(&:end_time).max
       round_start = round.schedule_activities.map(&:start_time).min
       return unless round_start < previous_round_end
 
-      @warnings << ValidationWarning.new(
+      ValidationWarning.new(
         REGULATION_9L_ROUND_OVERLAP_WARNING,
         :schedule,
         competition.id,

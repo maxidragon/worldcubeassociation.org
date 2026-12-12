@@ -465,13 +465,16 @@ RSpec.describe SanityCheck do
         expect(flagged_rounds).to contain_exactly([competition.id, "333", 1, 2])
       end
 
-      it "doesn't flag a competition that isn't announced" do
-        competition.update!(announced_at: nil)
-        second_round.schedule_activities.first.update!(start_time: first_round_end - 30.minutes)
+      context "when the competition isn't announced" do
+        let!(:competition) { create(:competition, :past, :with_valid_schedule, event_ids: %w[333], rounds_per_event: 2) }
 
-        flagged_competition_ids = sanity_check.run_query.pluck("competition_id")
+        it "doesn't flag a round starting before the previous round ends" do
+          second_round.schedule_activities.first.update!(start_time: first_round_end - 30.minutes)
 
-        expect(flagged_competition_ids).not_to include(competition.id)
+          flagged_competition_ids = sanity_check.run_query.pluck("competition_id")
+
+          expect(flagged_competition_ids).not_to include(competition.id)
+        end
       end
 
       it "doesn't flag a round starting exactly when the previous round ends" do
