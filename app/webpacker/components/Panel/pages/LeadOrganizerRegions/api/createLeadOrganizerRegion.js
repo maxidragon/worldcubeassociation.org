@@ -7,7 +7,7 @@ export default async function createLeadOrganizerRegion({ regionId, effectiveDat
     headers: {
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ regionId, effectiveDate }),
+    body: JSON.stringify({ region_id: regionId, effective_date: effectiveDate }),
   });
   return data;
 }

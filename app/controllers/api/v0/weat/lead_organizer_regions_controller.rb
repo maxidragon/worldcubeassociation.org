@@ -16,50 +16,40 @@ class Api::V0::Weat::LeadOrganizerRegionsController < Api::V0::ApiController
   end
 
   def create
-    region_id = params.expect(:regionId)
+    region_id = params.expect(:region_id)
     region_type = REGION_TYPES.find { |_, region_ids| region_ids.include?(region_id) }&.first
-    effective_date = parse_date(params.expect(:effectiveDate))
+    raise WcaExceptions::BadApiParameter.new("#{region_id} is not a country or continent") if region_type.nil?
 
-    return render_error("#{region_id} is not a country or continent") if region_type.nil?
-    return render_error("Effective date must be a date like 2027-01-01") if effective_date.nil?
+    effective_date = Date.safe_parse(params.expect(:effective_date))
+    raise WcaExceptions::BadApiParameter.new("Effective date must be a date like 2027-01-01") if effective_date.nil?
 
-    setting = lead_organizer_regions_setting
+    setting = lead_organizer_regions_setting!
     setting.with_lock do
       pilot_regions = setting.as_hash
-      next render_error("#{region_id} is already in the pilot") if pilot_regions.key?(region_id)
+      raise WcaExceptions::BadApiParameter.new("#{region_id} is already in the pilot") if pilot_regions.key?(region_id)
 
-      save_pilot_regions(setting, pilot_regions.merge(region_id => { "type" => region_type, "effective_date" => effective_date.iso8601 }))
+      save_pilot_regions!(setting, pilot_regions.merge(region_id => { "type" => region_type, "effective_date" => effective_date.iso8601 }))
     end
   end
 
   def destroy
     region_id = params.expect(:id)
 
-    setting = lead_organizer_regions_setting
+    setting = lead_organizer_regions_setting!
     setting.with_lock do
       pilot_regions = setting.as_hash
-      next render_error("#{region_id} is not in the pilot", status: :not_found) unless pilot_regions.key?(region_id)
+      raise WcaExceptions::NotFound.new("#{region_id} is not in the pilot") unless pilot_regions.key?(region_id)
 
-      save_pilot_regions(setting, pilot_regions.except(region_id))
+      save_pilot_regions!(setting, pilot_regions.except(region_id))
     end
   end
 
-  private def lead_organizer_regions_setting
-    ServerSetting.find_or_create_by!(name: ServerSetting::LEAD_ORGANIZER_REGIONS) { it.value = {}.to_json }
+  private def lead_organizer_regions_setting!
+    ServerSetting.create_or_find_by!(name: ServerSetting::LEAD_ORGANIZER_REGIONS) { it.value = {}.to_json }
   end
 
-  private def save_pilot_regions(setting, pilot_regions)
+  private def save_pilot_regions!(setting, pilot_regions)
     setting.update!(value: pilot_regions.to_json)
     render json: pilot_regions
-  end
-
-  private def parse_date(date_string)
-    Date.iso8601(date_string)
-  rescue Date::Error
-    nil
-  end
-
-  private def render_error(error, status: :unprocessable_content)
-    render status: status, json: { errors: [error] }
   end
 end

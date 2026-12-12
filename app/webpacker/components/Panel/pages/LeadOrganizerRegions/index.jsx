@@ -29,9 +29,9 @@ function regionIdFromSelection(selectedRegion) {
   return countries.byIso2[selectedRegion]?.id ?? selectedRegion;
 }
 
-// Validation failures carry the API's error messages; anything else only has a generic message.
-function errorMessages(error) {
-  return error.json?.errors ?? [error.message];
+// API errors carry a readable message; a failed network request only has a generic one.
+function errorMessage(error) {
+  return error.json?.error ?? error.message;
 }
 
 export default function Wrapper() {
@@ -45,7 +45,7 @@ export default function Wrapper() {
 function LeadOrganizerRegions() {
   const [selectedRegion, setSelectedRegion] = useInputState(null);
   const [effectiveDate, setEffectiveDate] = useInputState(null);
-  const [toDeleteId, setToDeleteId] = useState(null);
+  const [regionIdToRemove, setRegionIdToRemove] = useState(null);
 
   const {
     data: pilotRegions, isLoading, isError,
@@ -81,7 +81,7 @@ function LeadOrganizerRegions() {
   } = useMutation({
     mutationFn: deleteLeadOrganizerRegion,
     onSuccess: replacePilotRegions,
-    onSettled: () => setToDeleteId(null),
+    onSettled: () => setRegionIdToRemove(null),
   });
 
   const sortedPilotRegions = useMemo(
@@ -97,11 +97,11 @@ function LeadOrganizerRegions() {
   );
 
   const onConfirmRemove = useCallback(
-    () => removeRegion({ regionId: toDeleteId }),
-    [removeRegion, toDeleteId],
+    () => removeRegion({ regionId: regionIdToRemove }),
+    [removeRegion, regionIdToRemove],
   );
 
-  const onCancelRemove = useCallback(() => setToDeleteId(null), []);
+  const onCancelRemove = useCallback(() => setRegionIdToRemove(null), []);
 
   if (isLoading) return <Loading />;
   if (isError) return <Errored />;
@@ -114,7 +114,7 @@ function LeadOrganizerRegions() {
         Competitions in these countries and continents that start on or after the effective date
         show the Lead Organizer field.
       </p>
-      {mutationError && <Message negative list={errorMessages(mutationError)} />}
+      {mutationError && <Message negative content={errorMessage(mutationError)} />}
       <Table celled>
         <Table.Header>
           <Table.Row>
@@ -132,7 +132,7 @@ function LeadOrganizerRegions() {
                 <Icon
                   name="trash"
                   link
-                  onClick={() => setToDeleteId(pilotRegion.regionId)}
+                  onClick={() => setRegionIdToRemove(pilotRegion.regionId)}
                 />
               </Table.Cell>
             </Table.Row>
@@ -162,7 +162,7 @@ function LeadOrganizerRegions() {
         </Button>
       </Form>
       <Confirm
-        open={toDeleteId !== null}
+        open={regionIdToRemove !== null}
         content="Competitions in this region will no longer show the Lead Organizer field. Remove it?"
         confirmButton={<Button negative loading={isRemoving}>Remove</Button>}
         onCancel={onCancelRemove}
