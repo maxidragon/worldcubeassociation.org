@@ -40,6 +40,7 @@ import FixResultsPage from './pages/FixResultsPage';
 import MergeUsersPage from './pages/MergeUsersPage';
 import HelpfulQueriesPage from './pages/HelpfulQueriesPage';
 import PostingDashboard from './pages/PostingDashboard';
+import LeadOrganizerRegions from './pages/LeadOrganizerRegions';
 
 export default {
   [PANEL_PAGES.postingDashboard]: {
@@ -197,5 +198,9 @@ export default {
   [PANEL_PAGES.helpfulQueries]: {
     name: 'Helpful Queries',
     component: HelpfulQueriesPage,
+  },
+  [PANEL_PAGES.leadOrganizerRegions]: {
+    name: 'Lead Organizer Regions',
+    component: LeadOrganizerRegions,
   },
 };
